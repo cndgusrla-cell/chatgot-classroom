@@ -1,0 +1,16 @@
+{
+  "name": "chatgot-classroom",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "node scripts/dev.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "build:github": "node scripts/github-pages.mjs",
+    "start": "node scripts/start.mjs"
+  }
+}

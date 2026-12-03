@@ -1,0 +1,9 @@
+.git
+.local
+work
+node_modules
+dist
+docs
+.env*
+.dev.vars*
+server/assets.generated.mjs

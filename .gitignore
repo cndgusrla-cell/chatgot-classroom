@@ -1,0 +1,79 @@
+# Dependencies
+/node_modules/
+/.pnp
+.pnp.*
+# Keep authored Yarn tooling if the project adopts Yarn.
+/.yarn/*
+!/.yarn/patches/
+!/.yarn/plugins/
+!/.yarn/releases/
+!/.yarn/versions/
+
+# Generated builds and framework state
+/dist/
+/.next/
+/.vinext/
+/out/
+next-env.d.ts
+*.tsbuildinfo
+
+# Test output
+/coverage/
+
+# Package-manager logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# Local environment and keys
+.env*
+.dev.vars*
+*.pem
+
+# Checkout-local tool state
+/.wrangler/
+/.sites-runtime/
+
+# Workspace scaffolding and publication archives
+/.agents/
+/.codex/
+/outputs/
+/work/
+
+# OS metadata
+.DS_Store
+
+# Private runtime records, local database, and generated worker asset bundle
+/.local/
+/server/assets.generated.mjs
+/docs/
+/package-lock.json
+
+# Unused framework scaffold; this project runs as a dependency-free Worker.
+/app/
+/components/
+/db/
+/examples/
+/hooks/
+/lib/
+/vendor/
+/worker/
+/public/
+/cloudflare-env.d.ts
+/components.json
+/drizzle.config.ts
+/eslint.config.mjs
+/next.config.ts
+/postcss.config.mjs
+/tsconfig.json
+/vite.config.ts
+/scripts/*
+!/scripts/build.mjs
+!/scripts/dev.mjs
+!/scripts/github-pages.mjs
+!/scripts/local-bindings.mjs
+!/scripts/prepare-font.mjs
+!/scripts/fetch-font.mjs
+!/scripts/start.mjs
+/web/assets/chatgot-kr.ttf

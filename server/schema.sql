@@ -1,0 +1,15 @@
+PRAGMA foreign_keys = ON;
+CREATE TABLE teachers (id TEXT PRIMARY KEY, name TEXT NOT NULL, password_hash TEXT NOT NULL, salt TEXT NOT NULL, must_change INTEGER NOT NULL DEFAULT 1);
+CREATE TABLE students (id TEXT PRIMARY KEY, student_number TEXT NOT NULL UNIQUE, display_name TEXT NOT NULL, aliases_json TEXT NOT NULL, course_class INTEGER NOT NULL, grade INTEGER NOT NULL, homeroom INTEGER NOT NULL, number INTEGER NOT NULL, active INTEGER NOT NULL DEFAULT 1);
+CREATE TABLE activities (id TEXT PRIMARY KEY, lesson INTEGER NOT NULL, source_page INTEGER NOT NULL, template_json TEXT NOT NULL, version INTEGER NOT NULL DEFAULT 1);
+CREATE TABLE activity_classes (activity_id TEXT NOT NULL REFERENCES activities(id), course_class INTEGER NOT NULL, published INTEGER NOT NULL DEFAULT 0, deadline TEXT, allow_edit INTEGER NOT NULL DEFAULT 1, PRIMARY KEY(activity_id,course_class));
+CREATE TABLE submissions (id TEXT PRIMARY KEY, student_id TEXT NOT NULL REFERENCES students(id), activity_id TEXT NOT NULL REFERENCES activities(id), answers_json TEXT NOT NULL, photo_ids_json TEXT NOT NULL, status TEXT NOT NULL, revision INTEGER NOT NULL, updated_at TEXT NOT NULL, submitted_at TEXT, template_json TEXT NOT NULL, feedback TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '', teacher_id TEXT, UNIQUE(student_id,activity_id));
+CREATE TABLE submission_versions (id TEXT PRIMARY KEY, submission_id TEXT NOT NULL, revision INTEGER NOT NULL, answers_json TEXT NOT NULL, photo_ids_json TEXT NOT NULL, status TEXT NOT NULL, updated_at TEXT NOT NULL, template_json TEXT NOT NULL, UNIQUE(submission_id,revision));
+CREATE TABLE uploads (id TEXT PRIMARY KEY, student_id TEXT NOT NULL REFERENCES students(id), object_key TEXT NOT NULL, mime TEXT NOT NULL, size INTEGER NOT NULL, created_at TEXT NOT NULL);
+CREATE TABLE sessions (token_hash TEXT PRIMARY KEY, role TEXT NOT NULL, subject_id TEXT NOT NULL, expires_at INTEGER NOT NULL);
+CREATE TABLE rate_limits (key TEXT PRIMARY KEY, attempts INTEGER NOT NULL, window_start INTEGER NOT NULL);
+CREATE TABLE audit (id TEXT PRIMARY KEY, actor TEXT NOT NULL, action TEXT NOT NULL, detail TEXT NOT NULL, created_at TEXT NOT NULL);
+CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE INDEX submissions_student ON submissions(student_id);
+CREATE INDEX uploads_student ON uploads(student_id);
+CREATE INDEX sessions_expiry ON sessions(expires_at);
