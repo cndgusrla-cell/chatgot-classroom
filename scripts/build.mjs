@@ -1,5 +1,5 @@
 import fs from 'node:fs';import path from 'node:path';import {gzipSync}from'node:zlib';
-const root=process.cwd();const web=path.join(root,'web'),assets={};const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.ttf':'font/ttf','.txt':'text/plain; charset=utf-8','.pdf':'application/pdf'};
+const root=process.cwd();const web=path.join(root,'web'),assets={};const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.ttf':'font/ttf','.woff':'font/woff','.woff2':'font/woff2','.txt':'text/plain; charset=utf-8','.pdf':'application/pdf'};
 function walk(dir){for(const name of fs.readdirSync(dir)){const f=path.join(dir,name);if(fs.statSync(f).isDirectory())walk(f);else{const key='/'+path.relative(web,f).split(path.sep).join('/');assets[key]={type:mime[path.extname(f)]||'application/octet-stream',data:gzipSync(fs.readFileSync(f),{level:9}).toString('base64')}}}}walk(web);
 if(!assets['/assets/chatgot-kr.ttf'])throw Error('Prepare the redistributable Korean PDF font first.');
 const assetSource='const ASSETS = '+JSON.stringify(assets)+';\n';fs.writeFileSync('server/assets.generated.mjs',assetSource.replace('const ASSETS','export const ASSETS'));
