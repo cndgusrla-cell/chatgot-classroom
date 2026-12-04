@@ -30,6 +30,33 @@ async function bootstrap(env){
  for(let i=0;i<batch.length;i+=60)await env.DB.batch(batch.slice(i,i+60));
  await run(env.DB,"INSERT OR IGNORE INTO settings (key,value) VALUES ('initialized',?)",now());
 }
+// Owner-provided, private roster corrections preserve student IDs and all linked
+// work. The marker and every reassignment commit in the same transaction.
+async function applyRosterCorrection(env){
+ if(!env.ROSTER_CORRECTION_JSON)return;
+ const config=parse(env.ROSTER_CORRECTION_JSON,{});
+ if(!/^[a-zA-Z0-9_-]{1,80}$/.test(config.id??''))fail('분반 정정 설정을 확인해 주세요.',503);
+ const marker='roster-correction:'+config.id;
+ if(await first(env.DB,'SELECT value FROM settings WHERE key=?',marker))return;
+ const rows=config.students;
+ if(!Array.isArray(rows)||!rows.length||rows.length>48)fail('분반 정정 명단을 확인해 주세요.',503);
+ const ids=new Set(),numbers=new Set();
+ for(const row of rows){
+  if(typeof row.id!=='string'||!row.id||!/^\d{5}$/.test(row.studentNumber)||ids.has(row.id)||numbers.has(row.studentNumber)||![4,8].includes(row.fromClass)||![4,8].includes(row.toClass)||row.fromClass===row.toClass)fail('분반 정정 항목을 확인해 주세요.',503);
+  ids.add(row.id);numbers.add(row.studentNumber);
+ }
+ const students=await all(env.DB,`SELECT id,student_number,course_class FROM students WHERE id IN (${rows.map(()=>'?').join(',')})`,...rows.map(row=>row.id));
+ for(const row of rows){const student=students.find(s=>s.id===row.id);if(!student||student.student_number!==row.studentNumber||![row.fromClass,row.toClass].includes(student.course_class))fail('현재 출석부와 정정 명단이 일치하지 않습니다.',503)}
+ const time=now(),detail=JSON.stringify({count:rows.length,classes:[4,8]});
+ const classFour=rows.filter(row=>row.toClass===4).map(row=>row.id),classEight=rows.filter(row=>row.toClass===8).map(row=>row.id);
+ const updates=[statement(env.DB,`UPDATE students SET course_class=CASE WHEN id IN (${classFour.length?classFour.map(()=>'?').join(','):'NULL'}) THEN 4 ELSE 8 END WHERE id IN (${rows.map(()=>'?').join(',')}) AND course_class IN (4,8)`,...classFour,...rows.map(row=>row.id))];
+ // A concurrent, unexpected reassignment aborts the entire batch through the
+ // settings value's NOT NULL constraint. Grouped IN clauses stay below D1's
+ // expression-depth limit of 100; each statement uses at most 96 parameters.
+ updates.push(statement(env.DB,`INSERT INTO settings (key,value) VALUES (?,CASE WHEN (SELECT COUNT(*) FROM students WHERE (id IN (${classFour.length?classFour.map(()=>'?').join(','):'NULL'}) AND course_class=4) OR (id IN (${classEight.length?classEight.map(()=>'?').join(','):'NULL'}) AND course_class=8))=? THEN ? ELSE NULL END) ON CONFLICT(key) DO NOTHING`,marker,...classFour,...classEight,rows.length,time));
+ updates.push(statement(env.DB,'INSERT OR IGNORE INTO audit (id,actor,action,detail,created_at) VALUES (?,?,?,?,?)',marker,'system','roster-correction',detail,time));
+ await env.DB.batch(updates);
+}
 async function limited(env,key,max=15){const time=Date.now(),record=await first(env.DB,'SELECT * FROM rate_limits WHERE key=?',key);if(record&&time-record.window_start<900000){if(record.attempts>=max)fail('로그인 시도가 많습니다. 15분 후 다시 시도해 주세요.',429);await run(env.DB,'UPDATE rate_limits SET attempts=attempts+1 WHERE key=?',key)}else await run(env.DB,'INSERT INTO rate_limits (key,attempts,window_start) VALUES (?,1,?) ON CONFLICT(key) DO UPDATE SET attempts=1,window_start=excluded.window_start',key,time)}
 async function session(req,env){const auth=req.headers.get('Authorization');const cookie=req.headers.get('Cookie')?.match(/(?:^|;\s*)chatgot_session=([^;]+)/)?.[1];const token=auth?.startsWith('Bearer ')?auth.slice(7):cookie;if(!token)fail('로그인이 필요합니다.',401);const s=await first(env.DB,'SELECT * FROM sessions WHERE token_hash=? AND expires_at>?',await digest(token),Date.now());if(!s)fail('로그인 시간이 만료되었습니다. 다시 접속해 주세요.',401);if(s.role==='student'){const st=await first(env.DB,'SELECT * FROM students WHERE id=? AND active=1',s.subject_id);if(!st)fail('접속할 수 없는 학생 계정입니다.',403)}else{const t=await first(env.DB,'SELECT * FROM teachers WHERE id=?',s.subject_id);if(t?.must_change&&new URL(req.url).pathname!='/api/password'&&new URL(req.url).pathname!='/api/me'&&new URL(req.url).pathname!='/api/logout')fail('먼저 교사 비밀번호를 변경해 주세요.',403)}return s}
 const teacher=s=>{if(s.role!=='teacher')fail('교사만 사용할 수 있습니다.',403)};
@@ -48,6 +75,7 @@ export function validateAnswers(template,answers,complete){
 async function api(req,env,path){
  if(!env.DB||!env.BUCKET)fail('서버 저장 공간이 연결되지 않았습니다.',503);
  await bootstrap(env);
+ try{await applyRosterCorrection(env)}catch(error){console.error('roster correction failed',error?.message);try{await run(env.DB,'INSERT INTO settings (key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value','roster-correction-last-error',JSON.stringify({time:now(),message:String(error?.message??error).slice(0,1500)}))}catch{}}
  if(path==='/api/setup-source'&&req.method==='POST'){
   if(!env.SOURCE_IMPORT_KEY||await digest(req.headers.get('X-Source-Import-Key')||'')!==await digest(env.SOURCE_IMPORT_KEY))fail('설정 권한이 없습니다.',403);
   if(await first(env.DB,"SELECT value FROM settings WHERE key='source-import-complete'"))fail('원본 학습지가 이미 등록되었습니다.',409);
